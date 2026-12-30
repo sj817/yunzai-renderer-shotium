@@ -26,8 +26,20 @@ scale: 1
 #   auto:        跟随调用方传入的 pageGotoParams.waitUntil（runtime.render 默认给的是 networkidle2）
 waitUntil: load
 
-# 页面加载超时（毫秒）。调用方 pageGotoParams.timeout 大于 0 时优先
+# 页面加载超时（毫秒）。调用方 pageGotoParams.timeout 大于 0 时优先，且不超过 requestTimeout 剩余预算
 timeout: 30000
+
+# 最大并发渲染数。shotium 单进程支持排版与光栅化两级流水线重叠，默认 2 兼顾吞吐与背压
+maxConcurrency: 2
+
+# 等待队列上限（含等待模板路径锁与并发槽位的请求），超过时快速拒绝；0 表示不排队
+maxQueue: 20
+
+# 排队等待超时（毫秒），覆盖模板路径锁与并发槽位等待；0 表示不单独限制（仍受 requestTimeout 约束）
+queueTimeout: 15000
+
+# 单个截图请求的端到端总超时（毫秒），覆盖排队、连接/重连、页面加载、光栅化与编码全过程；0 表示不限制
+requestTimeout: 60000
 
 # 默认图片类型：jpeg / png / webp。调用方传了 imgType 时优先
 imgType: jpeg

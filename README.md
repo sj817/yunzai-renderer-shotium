@@ -111,7 +111,11 @@ pnpm install
 | `viewport` | `800 x 600` | 默认视窗，与 puppeteer 默认值一致，模板布局不变 |
 | `scale` | `1` | 设备像素比。喵喵的模板通过 `body` 上的 `transform:scale` 放大，这里保持 `1` |
 | `waitUntil` | `load` | 见下方「等待策略」 |
-| `timeout` | `30000` | 页面加载超时（毫秒） |
+| `timeout` | `30000` | 页面加载超时（毫秒），不超过 `requestTimeout` 剩余预算 |
+| `maxConcurrency` | `2` | 最大并发渲染数。与引擎「排版 + 光栅化」两级流水线匹配，兼顾吞吐与背压 |
+| `maxQueue` | `20` | 等待队列上限（含模板路径锁与并发槽位等待），队列满时快速拒绝；`0` 表示不排队 |
+| `queueTimeout` | `15000` | 排队等待超时（毫秒）；`0` 表示不单独限制（仍受 `requestTimeout` 约束） |
+| `requestTimeout` | `60000` | 单个截图请求的端到端总超时（毫秒），覆盖排队、连接/重连、加载、光栅化与编码；`0` 表示不限制 |
 | `imgType` | `jpeg` | 默认图片类型，`jpeg` / `png` / `webp` |
 | `quality` | `90` | `jpeg` / `webp` 压缩质量 |
 | `multiPageHeight` | `4000` | 分片截图单张高度（CSS 像素），上限 32000 |
@@ -132,15 +136,16 @@ pnpm install
 
 | 调用方参数 | 行为 |
 | --- | --- |
-| `tplFile` / `saveId` | 与原来一致：art-template 渲染后写入 `temp/html`，再以 `file://` 交给引擎 |
+| `tplFile` / `saveId` | 与原来一致：art-template 渲染后写入 `temp/html`，再以 `file://` 交给引擎；按输出路径通过 `Renderer.withTpl()` 串行保护（旧版 Miao-Yunzai 自动回退内置路径锁），避免并发请求互相覆盖临时 HTML |
 | 截图区域 | 先找 `#container`，没有则退回 `body`，与 `page.$("#container") \|\| page.$("body")` 一致 |
 | `imgType` / `quality` | 原样传给引擎；`png` 不带 `quality` |
 | `omitBackground` | `png` / `webp` 生效；`jpeg` 没有 alpha 通道，忽略 |
 | `path` | 另存一份到指定路径，返回值仍是 Buffer |
 | `multiPage` / `multiPageHeight` | 交给引擎的分片接口 `screenshotTiles()`，一次布局切成若干横条。片数按 `ceil(高度 / 单页高度)` 计算，最后一片是余数，固定输出 `jpeg` |
-| `pageGotoParams.timeout` | 大于 `0` 时优先于配置中的 `timeout` |
+| `pageGotoParams.timeout` | 大于 `0` 时优先于配置中的 `timeout`，并按 `requestTimeout` 剩余预算收紧 |
 | `pageGotoParams.waitUntil` | 默认忽略，见「等待策略」 |
-| 每 100 张重启浏览器 | 换成每 `releaseMemoryEvery` 张调用一次引擎的 `releaseMemory()` |
+| `queueTimeout` / `requestTimeout` / `signal` | 支持按次覆盖排队超时、总超时，以及传入 `AbortSignal` 取消排队或渲染请求；运行指标可通过 `renderer.getMetrics()` 读取 |
+| 每 100 张重启浏览器 | 换成每 `releaseMemoryEvery` 张在引擎空闲时调用一次 `releaseMemory()`（`daemon` 模式由守护进程自身按空闲计时回收） |
 
 分片截图与 puppeteer 的差别：puppeteer 是改视窗高度、滚动、重截几次，一次 `multiPage` 要重新布局 N 遍；这里文档只加载、布局、光栅化一次，引擎在光栅化的过程中按行切开、逐片编码，同一时刻只存在一片的位图。每一片都来自同一次布局，分片之间不会出现样式对不上的情况。
 
