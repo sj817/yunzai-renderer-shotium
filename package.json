@@ -1,6 +1,6 @@
 {
   "name": "yunzai-renderer-shotium",
-  "version": "0.1.6",
+  "version": "0.2.0",
   "private": true,
   "description": "Miao-Yunzai 的 shotium 渲染后端，替代 puppeteer",
   "author": "sj817",
